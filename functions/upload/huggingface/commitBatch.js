@@ -106,7 +106,8 @@ async function filesCommitted(channel, files) {
 export async function onRequestGet(context) {
     if (!await userAuthCheck(context.env, new URL(context.request.url), context.request, 'upload')) return UnauthorizedResponse('Unauthorized');
     return reply({ success: true, protocol: 'huggingface-batch-v2', maxFiles: MAX_FILES,
-        registerPageSize: REGISTER_PAGE_SIZE, stageMaxBytes: 32 * 1024 * 1024 });
+        registerPageSize: REGISTER_PAGE_SIZE, stageMaxBytes: 32 * 1024 * 1024,
+        storageBackend: context.env.img_url && typeof context.env.img_url.get === 'function' ? 'kv' : context.env.img_d1 ? 'd1' : 'unknown' });
 }
 
 export async function onRequestPost(context) {

@@ -330,7 +330,8 @@ export async function mergeOperationsToIndex(context, options = {}) {
             return {
                 success: true,
                 processedOperations: 0,
-                message: 'No pending operations'
+                message: 'No pending operations',
+                index: currentIndex
             };
         }
 
@@ -457,7 +458,7 @@ export async function mergeOperationsToIndex(context, options = {}) {
         };
 
         console.log('Operations merge completed:', result);
-        return result;
+        return { ...result, index: workingIndex };
 
     } catch (error) {
         console.error('Error merging operations:', error);
@@ -524,7 +525,7 @@ export async function readIndex(context, options = {}) {
         }
 
         // 获取当前索引
-        const index = await getIndex(context);
+        const index = mergeResult.index || await getIndex(context);
         if (!index.success) {
             throw new Error('Failed to get index');
         }
@@ -1320,6 +1321,9 @@ async function getAllPendingOperations(context, lastOperationId = null) {
 
     let cursor = null;
     const MAX_OPERATION_COUNT = 30; // 单次获取的最大操作数量
+    if (typeof db.getPendingIndexOperations === 'function') {
+        return db.getPendingIndexOperations(lastOperationId, MAX_OPERATION_COUNT);
+    }
     let isALL = true; // 是否获取了所有操作
     let operationCount = 0;
 
@@ -1541,6 +1545,10 @@ async function cleanupOperations(context, operationIds, concurrency = 10) {
     const db = getDatabase(env);
 
     try {
+        if (typeof db.deleteIndexOperations === 'function') {
+            await db.deleteIndexOperations(operationIds);
+            return { success: true, deletedCount: operationIds.length, errorCount: 0 };
+        }
         console.log(`Cleaning up ${operationIds.length} processed operations with concurrency ${concurrency}...`);
         
         let deletedCount = 0;

@@ -317,6 +317,27 @@ D1Database.prototype.getIndexOperation = function(operationId) {
     });
 };
 
+D1Database.prototype.getPendingIndexOperations = async function(lastOperationId, limit) {
+    const response = await this.db.prepare(
+        'SELECT id, type, timestamp, data FROM index_operations WHERE id > ? ORDER BY id LIMIT ?'
+    ).bind(lastOperationId || '', limit + 1).all();
+    const rows = response.results || [];
+    return {
+        operations: rows.slice(0, limit).map(row => ({
+            id: row.id, type: row.type, timestamp: row.timestamp, data: JSON.parse(row.data)
+        })),
+        isAll: rows.length <= limit
+    };
+};
+
+D1Database.prototype.deleteIndexOperations = async function(operationIds) {
+    for (let offset = 0; offset < operationIds.length; offset += 90) {
+        const selected = operationIds.slice(offset, offset + 90);
+        await this.db.prepare('DELETE FROM index_operations WHERE id IN (' + selected.map(() => '?').join(',') + ')')
+            .bind(...selected).run();
+    }
+};
+
 /**
  * 删除索引操作记录
  */
