@@ -136,6 +136,7 @@ export async function onRequestPost(context) {
     const db = getDatabase(env);
     const key = 'manage@hfBatch@' + await digest(`${channel.repo}:${channel.name}:${body.requestId}`);
     const fingerprint = await digest(JSON.stringify({ files, expire: url.searchParams.get('expire') }));
+    let phase = 'loading';
     try {
         const saved = await db.get(key);
         let state = saved ? JSON.parse(saved) : null;
@@ -163,6 +164,7 @@ export async function onRequestPost(context) {
             }
         }
         const registered = new Map();
+        phase = 'checking';
         for (const file of checkFiles) {
             const existing = await db.getWithMetadata(file.fullId);
             if (existing?.metadata?.TimeStamp && (existing.metadata.HfBatchId !== body.requestId ||
@@ -172,6 +174,7 @@ export async function onRequestPost(context) {
             if (existing?.metadata?.HfBatchId === body.requestId) registered.set(file.fullId, existing.metadata);
         }
         if (!state) {
+            phase = 'initializing';
             const head = await hubJson(channel, '/revision/main');
             if (!/^[a-f0-9]{40}$/.test(head.sha)) throw new Error('Missing repository revision');
             state = { fingerprint, parentCommit: head.sha, timestamp: Date.now(), expiresAt: expiry.expiresAt };
@@ -182,6 +185,7 @@ export async function onRequestPost(context) {
             return pendingReply('checking');
         }
         if (!state.committed) {
+            phase = 'committing';
             if (!await filesCommitted(channel, files)) {
                 const api = new HuggingFaceAPI(channel.token, channel.repo, channel.isPrivate || false);
                 try {
@@ -202,6 +206,7 @@ export async function onRequestPost(context) {
             if (paged) return pendingReply('registering');
         }
         let registerFiles = files;
+        phase = 'registering';
         let registerKey;
         if (paged) {
             registerFiles = [];
@@ -245,6 +250,7 @@ export async function onRequestPost(context) {
             indexed.push({ fileId: file.fullId, metadata });
         }
         if (indexed.length) {
+            phase = 'indexing';
             const indexResult = await batchAddFilesToIndex(context, indexed);
             if (!indexResult.success) throw new Error('Index update failed');
             const directories = [...new Set(['', ...registerFiles.map(file => file.fullId.slice(0, Math.max(0, file.fullId.lastIndexOf('/'))))])];
@@ -261,6 +267,11 @@ export async function onRequestPost(context) {
         return reply(state.result);
     } catch (error) {
         if (error.status === 429) return reply({ error: 'HuggingFace rate limit', code: 'RATE_LIMIT', retryAfterSeconds: error.retryAfterSeconds || 3600 }, 429);
-        return reply({ error: 'Batch incomplete; retry with the same requestId and files', code: 'RETRY_BATCH' }, 502);
+        const message = String(error.message || '');
+        const code = /(?:daily|quota|limit exceeded|too many writes)/i.test(message) ? 'STORAGE_QUOTA' :
+            /too many (?:subrequests|api requests)/i.test(message) ? 'REQUEST_LIMIT' : 'RETRY_BATCH';
+        const diagnostic = /KV (?:GET|PUT|GETWITHMETADATA|LIST|DELETE) failed: \d+/i.exec(message)?.[0];
+        return reply({ error: 'Batch incomplete; retry with the same requestId and files', code, phase,
+            diagnostic, upstreamStatus: Number.isInteger(error.status) ? error.status : undefined }, 503);
     }
 }

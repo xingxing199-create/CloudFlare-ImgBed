@@ -76,7 +76,7 @@ test('one batch creates one commit and registers every file; replay does not com
 
 test('lost commit response is recovered by checking remote paths without another commit', async () => {
     const setup = await fixture({ loseResponse: true });
-    assert.equal((await setup.call()).status, 502);
+    assert.equal((await setup.call()).status, 503);
     assert.equal((await setup.call()).status, 200);
     assert.equal(setup.stats.commits, 1);
 });
@@ -89,11 +89,11 @@ test('partial metadata write and index failure resume without another commit', a
         if (args[0] === 'assets/two.png' && !failed) { failed = true; throw new Error('database failed'); }
         return put(...args);
     };
-    assert.equal((await setup.call()).status, 502);
+    assert.equal((await setup.call()).status, 503);
     const first = await setup.db.getWithMetadata('assets/one.png');
     first.metadata.Tags = ['retained'];
     await put('assets/one.png', '', { metadata: first.metadata });
-    assert.equal((await setup.call()).status, 502);
+    assert.equal((await setup.call()).status, 503);
     assert.equal((await setup.call()).status, 200);
     assert.equal(setup.stats.commits, 1);
     assert.deepEqual((await setup.db.getWithMetadata('assets/one.png')).metadata.Tags, ['retained']);
@@ -126,7 +126,7 @@ test('50 files use one commit and bounded registration pages, including lost res
         operations = 0;
         const response = await setup.call(body);
         assert.ok(operations < 35, `too many database operations: ${operations}`);
-        if (response.status === 502) { failed++; continue; }
+        if (response.status === 503) { failed++; continue; }
         const result = await response.json();
         assert.equal(result.requestId, body.requestId);
         if (!result.pending) { completed = result; break; }
@@ -166,7 +166,7 @@ test('regular files verify content hash and recover using Git blob identity', as
         sha256: createHash('sha256').update(bytes).digest('hex') };
     const body = { ...setup.body, files: [file] };
     assert.equal((await setup.call({ ...body, files: [{ ...file, sha256: 'd'.repeat(64) }] })).status, 400);
-    assert.equal((await setup.call(body)).status, 502);
+    assert.equal((await setup.call(body)).status, 503);
     assert.equal((await setup.call(body)).status, 200);
     assert.equal(setup.stats.commits, 1);
 });
@@ -183,6 +183,19 @@ test('commitFiles sends all operations in one NDJSON request', async context => 
     const operations = calls[0].settings.body.split('\n').map(line => JSON.parse(line));
     assert.equal(operations[0].value.parentCommit, 'parent');
     assert.deepEqual(operations.map(operation => operation.key), ['header', 'lfsFile', 'file']);
+});
+
+test('storage quota errors identify the phase without exposing provider details', async () => {
+    const setup = await fixture();
+    setup.db.put = async () => { throw new Error('KV PUT failed: 429 Too many writes for today. secret-token'); };
+    const response = await setup.call();
+    assert.equal(response.status, 503);
+    const result = await response.json();
+    assert.equal(result.code, 'STORAGE_QUOTA');
+    assert.equal(result.phase, 'initializing');
+    assert.equal(result.diagnostic, 'KV PUT failed: 429');
+    assert.ok(!JSON.stringify(result).includes('secret-token'));
+    assert.equal(setup.stats.commits, 0);
 });
 
 test('stageUpload uploads object data without issuing any commit', async () => {
