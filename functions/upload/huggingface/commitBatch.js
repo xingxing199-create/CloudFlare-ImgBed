@@ -271,7 +271,10 @@ export async function onRequestPost(context) {
         const code = /(?:daily|quota|limit exceeded|too many writes)/i.test(message) ? 'STORAGE_QUOTA' :
             /too many (?:subrequests|api requests)/i.test(message) ? 'REQUEST_LIMIT' : 'RETRY_BATCH';
         const diagnostic = /KV (?:GET|PUT|GETWITHMETADATA|LIST|DELETE) failed: \d+/i.exec(message)?.[0];
+        const storageBackend = env.img_url && typeof env.img_url.get === 'function' ? 'kv' : env.img_d1 ? 'd1' : 'unknown';
+        const quotaOperation = /(?:\bput\b|write)/i.test(message) ? 'write' : /(?:\bget\b|read)/i.test(message) ? 'read' : 'unknown';
         return reply({ error: 'Batch incomplete; retry with the same requestId and files', code, phase,
-            diagnostic, upstreamStatus: Number.isInteger(error.status) ? error.status : undefined }, 503);
+            diagnostic, storageBackend, quotaOperation, dailyLimit: /(?:daily|today|per day|for the day)/i.test(message),
+            upstreamStatus: Number.isInteger(error.status) ? error.status : undefined }, 503);
     }
 }
