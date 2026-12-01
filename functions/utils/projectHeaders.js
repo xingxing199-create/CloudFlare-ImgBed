@@ -3,6 +3,6 @@
 export function withProjectHeaders(response, ResponseConstructor = Response) {
     const result = new ResponseConstructor(response.body, response);
     result.headers.set('X-Project', 'CloudFlare-ImgBed');
-    result.headers.set('X-Powered-By', 'SanyueQi');
+    result.headers.set('X-Powered-By', 'ImgHub');
     return result;
 }

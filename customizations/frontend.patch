@@ -1,0 +1,290 @@
+diff --git a/public/_headers b/public/_headers
+index 2a03826..18fd980 100644
+--- a/public/_headers
++++ b/public/_headers
+@@ -1,3 +1,3 @@
+ /*
+   X-Project: CloudFlare-ImgBed
+-  X-Powered-By: SanyueQi
++  X-Powered-By: ImgHub
+diff --git a/public/index.html b/public/index.html
+index 014171f..f582957 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -32,10 +32,10 @@
+   <link rel="apple-touch-icon" href="<%= BASE_URL %>static/media/logo.png">
+   <link rel="mask-icon" href="<%= BASE_URL %>static/media/logo.png" color="#f4b400">
+   <link rel="preload" href="<%= require('../src/assets/fonts/Pacifico-Regular.woff2') %>" as="font" type="font/woff2" crossorigin>
+-  <meta name="description" content="Sanyue ImgHub - A modern file hosting platform">
+-  <meta name="keywords" content="Sanyue, ImgHub, file hosting, image hosting, cloud storage">
+-  <meta name="author" content="SanyueQi">
+-  <title>Sanyue ImgHub</title>
++  <meta name="description" content="星愿图床 - A modern file hosting platform">
++  <meta name="keywords" content="星愿图床, ImgHub, file hosting, image hosting, cloud storage">
++  <meta name="author" content="ImgHub">
++  <title>星愿图床</title>
+   <link rel="stylesheet" href="<%= require('../src/entry/entry-loader.css') %>">
+   <% for (const css of htmlWebpackPlugin.files.css) { %>
+     <link rel="stylesheet" href="<%= css %>">
+@@ -48,7 +48,7 @@
+ <body>
+   <noscript>
+     <style>#entry-loader { display: none; }</style>
+-    <strong>We're sorry but <%= htmlWebpackPlugin.options.title %> doesn't work properly without JavaScript enabled.
++    <strong>We're sorry but 星愿图床 doesn't work properly without JavaScript enabled.
+         Please enable it to continue.</strong>
+   </noscript>
+   <!-- 在应用脚本和 userConfig 就绪之前也能显示加载动画。 -->
+diff --git a/src/components/Footer.vue b/src/components/Footer.vue
+index 9006d05..26b4e89 100644
+--- a/src/components/Footer.vue
++++ b/src/components/Footer.vue
+@@ -1,10 +1,6 @@
+ <template>
+     <div class="page-footer" data-entry="up" v-if="!disableFooter">
+-        <p>© 2024-{{ thisYear }} Designed by <a class="footer-name" href="https://github.com/MarSeventh" target="_blank">SanyueQi</a> for You!
+-            <a :href="footerLink" target="_blank">
+-                <font-awesome-icon icon="paper-plane" class="footer-link-icon"/>
+-            </a>
+-        </p>
++        <p>© {{ thisYear }} 星愿图床</p>
+     </div>
+ </template>
+ 
+@@ -15,9 +11,6 @@ export default {
+     name: 'Footer',
+     computed: {
+         ...mapGetters(['userConfig']),
+-        footerLink() {
+-            return this.userConfig?.footerLink || 'https://github.com/MarSeventh'
+-        },
+         thisYear() {
+             return new Date().getFullYear()
+         },
+@@ -43,36 +36,4 @@ export default {
+         font-size: small;
+     }
+ }
+-.footer-name {
+-    color: var(--page-footer-name-color);
+-    font-weight: bold;
+-    text-decoration: none;
+-    position: relative;
+-    transition: all 0.3s ease;
+-}
+-
+-.footer-name::after {
+-    content: '';
+-    position: absolute;
+-    width: 0;
+-    height: 2px;
+-    bottom: -2px;
+-    left: 0;
+-    background-color: var(--page-footer-name-color);
+-    transition: width 0.3s ease-in-out;
+-}
+-
+-.footer-name:hover::after {
+-    width: 100%;
+-}
+-
+-.footer-link-icon {
+-    color: var(--page-footer-name-color);
+-    margin-left: 5px;
+-    transition: transform 0.3s ease-in-out;
+-}
+-
+-.footer-link-icon:hover {
+-    transform: scale(1.2) rotate(-12deg);
+-}
+ </style>
+diff --git a/src/components/Logo.vue b/src/components/Logo.vue
+index 0fcee0d..c57d631 100644
+--- a/src/components/Logo.vue
++++ b/src/components/Logo.vue
+@@ -23,18 +23,18 @@ export default {
+     // Logo链接地址（可被用户配置覆盖）
+     href: {
+       type: String,
+-      default: 'https://github.com/MarSeventh/CloudFlare-ImgBed'
++      default: '/'
+     },
+     // 链接打开方式
+     target: {
+       type: String,
+-      default: '_blank', // _blank, _self, _parent, _top
++      default: '_self', // _blank, _self, _parent, _top
+       validator: value => ['_blank', '_self', '_parent', '_top'].includes(value)
+     },
+     // 图片alt文本
+     alt: {
+       type: String,
+-      default: 'Sanyue logo'
++      default: '星愿图床 Logo'
+     },
+     // 自定义logo图片URL（可选）
+     customSrc: {
+diff --git a/src/entry/entry-loader.js b/src/entry/entry-loader.js
+index 66187e9..0e071bc 100644
+--- a/src/entry/entry-loader.js
++++ b/src/entry/entry-loader.js
+@@ -20,7 +20,7 @@
+   const updateConfig = (config, locale, ready = false) => {
+     // ownerName 对应后台的“图床名称”，siteTitle 是网页标题，只作为备用。
+     // 数字也可以作为自定义名称；缓存缺失时等配置返回，避免闪现默认品牌。
+-    const nextTitle = configText(config?.ownerName) || configText(config?.siteTitle) || (ready ? 'Sanyue ImgHub' : '');
++    const nextTitle = configText(config?.ownerName) || configText(config?.siteTitle) || (ready ? '星愿图床' : '');
+     loader.setAttribute('aria-label', `${locale === 'zh-CN' ? '正在加载' : 'Loading'}${nextTitle ? ` ${nextTitle}` : ''}`);
+     if (title === nextTitle) return;
+ 
+diff --git a/src/locales/en.json b/src/locales/en.json
+index d38842a..99b0827 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -666,7 +666,7 @@
+     "editDialogTitle": "Edit Channel - {name}",
+     "enableChannel": "Enable Channel",
+     "saveChanges": "Save Changes",
+-    "r2ConfigNote": "Please follow the <a href=\"https://cfbed.sanyue.de/deployment/configuration.html#配置-r2-渠道\" target=\"_blank\" style=\"color: var(--el-color-primary);\">R2 Channel Configuration</a> documentation to add R2 channels",
++    "r2ConfigNote": "Bind an R2 bucket in your deployment environment, then add its channel here.",
+     "reservedName": "This name is reserved by the system, please use another name",
+     "duplicateName": "A channel with this name already exists, please use another name",
+     "fixedChannelCannotDelete": "Channels configured via environment variables cannot be deleted",
+diff --git a/src/locales/zh-CN.json b/src/locales/zh-CN.json
+index 0897656..527c831 100644
+--- a/src/locales/zh-CN.json
++++ b/src/locales/zh-CN.json
+@@ -672,7 +672,7 @@
+     "editDialogTitle": "编辑渠道 - {name}",
+     "enableChannel": "启用渠道",
+     "saveChanges": "保存修改",
+-    "r2ConfigNote": "请按照 <a href=\"https://cfbed.sanyue.de/deployment/configuration.html#配置-r2-渠道\" target=\"_blank\" style=\"color: var(--el-color-primary);\">配置 R2 渠道</a> 文档说明添加 R2 渠道",
++    "r2ConfigNote": "请在部署环境绑定 R2 存储桶，然后在此添加对应渠道。",
+     "reservedName": "该名称为系统保留名称，请使用其他名称",
+     "duplicateName": "该类型下已存在同名渠道，请使用其他名称",
+     "fixedChannelCannotDelete": "环境变量配置的渠道无法删除",
+diff --git a/src/main.js b/src/main.js
+index 71ad733..0f236f2 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -73,7 +73,7 @@ const applyDarkModeClass = (isDarkMode) => {
+ 
+ // 预设网站标题的函数
+ const presetSiteTitle = (userConfig) => {
+-    document.title = userConfig?.siteTitle || 'Sanyue ImgHub';
++    document.title = userConfig?.siteTitle || '星愿图床';
+ };
+ 
+ // 预设和更新网站图标的函数
+diff --git a/src/views/Login.vue b/src/views/Login.vue
+index c45396d..99cdc70 100644
+--- a/src/views/Login.vue
++++ b/src/views/Login.vue
+@@ -32,7 +32,7 @@ export default {
+         },
+         loginTitle() {
+             return this.$t(this.customOwnerName ? 'login.customTitle' : 'login.title', {
+-                owner: this.customOwnerName || 'Sanyue'
++                owner: this.customOwnerName || '星愿图床'
+             })
+         }
+     },
+diff --git a/src/views/PublicBrowse.vue b/src/views/PublicBrowse.vue
+index 3a00050..004b785 100644
+--- a/src/views/PublicBrowse.vue
++++ b/src/views/PublicBrowse.vue
+@@ -378,7 +378,7 @@ export default {
+   computed: {
+     ...mapGetters(['userConfig']),
+     siteName() {
+-      return this.userConfig?.siteTitle || 'Sanyue ImgHub';
++      return this.userConfig?.siteTitle || '星愿图床';
+     },
+     rootDirName() {
+       return this.rootDir.split('/').filter(Boolean).pop() || this.$t('publicBrowse.rootDirectory');
+diff --git a/src/views/UploadHome.vue b/src/views/UploadHome.vue
+index 80e6403..64225b1 100644
+--- a/src/views/UploadHome.vue
++++ b/src/views/UploadHome.vue
+@@ -21,10 +21,6 @@
+                         <font-awesome-icon icon="globe" style="width: 16px; margin-right: 8px; text-align: center;"/>
+                         {{ $i18n.locale === 'zh-CN' ? 'English' : '简体中文' }}
+                     </el-dropdown-item>
+-                    <el-dropdown-item command="viewDocs">
+-                        <font-awesome-icon icon="book" style="width: 16px; margin-right: 8px; text-align: center;"/>
+-                        {{ $t('upload.viewDocs') }}
+-                    </el-dropdown-item>
+                 </el-dropdown-menu>
+             </template>
+         </el-dropdown>
+@@ -95,10 +91,6 @@
+                         <font-awesome-icon icon="globe" style="width: 16px; margin-right: 8px; text-align: center;"/>
+                         {{ $i18n.locale === 'zh-CN' ? 'English' : '简体中文' }}
+                     </el-dropdown-item>
+-                    <el-dropdown-item command="viewDocs">
+-                        <font-awesome-icon icon="book" style="width: 16px; margin-right: 8px; text-align: center;"/>
+-                        {{ $t('upload.viewDocs') }}
+-                    </el-dropdown-item>
+                 </el-dropdown-menu>
+             </template>
+         </el-dropdown>
+@@ -142,12 +134,12 @@
+                 <font-awesome-icon icon="chevron-down" class="quick-toolbar-icon quick-toolbar-toggle-icon"/>
+             </el-button>
+         </div>
+-        <Logo :useConfigLink="true" />
++        <Logo href="/" target="_self" />
+         <div class="header" data-entry="down">
+             <h1 class="title" data-entry-idle>
+                 <span class="title-crayon-text" aria-hidden="true">{{ headerTitle }}</span>
+                 <span class="title-base-text">
+-                    <a class="main-title" href="https://github.com/MarSeventh/CloudFlare-ImgBed" target="_blank">{{ ownerName }}</a><template v-if="!configuredOwnerName"> ImgHub</template>
++                    <span class="main-title">{{ ownerName }}</span>
+                 </span>
+             </h1>
+         </div>
+@@ -407,10 +399,10 @@ export default {
+                 : ''
+         },
+         ownerName() {
+-            return this.configuredOwnerName || 'Sanyue'
++            return this.configuredOwnerName || '星愿图床'
+         },
+         headerTitle() {
+-            return this.configuredOwnerName || 'Sanyue ImgHub'
++            return this.configuredOwnerName || '星愿图床'
+         },
+         dialogWidth() {
+             return window.innerWidth > 768 ? '50%' : '90%'
+@@ -637,8 +629,6 @@ export default {
+                 }
+             } else if (command === 'toggleUploadMethod') {
+                 this.handleChangeUploadMethod()
+-            } else if (command === 'viewDocs') {
+-                window.open('https://cfbed.sanyue.de/qa/', '_blank')
+             } else if (command === 'showHistory') {
+                 this.showHistory = true
+             } else if (command === 'showAnnouncement') {
+@@ -649,9 +639,7 @@ export default {
+             }
+         },
+         handleDesktopMenuCommand(command) {
+-            if (command === 'viewDocs') {
+-                window.open('https://cfbed.sanyue.de/qa/', '_blank')
+-            } else if (command === 'showHistory') {
++            if (command === 'showHistory') {
+                 this.showHistory = true
+             } else if (command === 'showAnnouncement') {
+                 this.handleShowAnnouncement()
+diff --git a/vue.config.js b/vue.config.js
+index da7e339..eb8710a 100644
+--- a/vue.config.js
++++ b/vue.config.js
+@@ -24,6 +24,7 @@ module.exports = defineConfig({
+     });
+   },
+   configureWebpack: {
++    output: { uniqueName: 'xingyuan_imghub' },
+     plugins: [
+       new CompressionPlugin(),
+       AutoImport({

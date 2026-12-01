@@ -18,7 +18,7 @@ describe('deployment runtime', () => {
             };
             const response = await onRequest(context);
             assert.equal(response.headers.get('X-Project'), 'CloudFlare-ImgBed');
-            assert.equal(response.headers.get('X-Powered-By'), 'SanyueQi');
+            assert.equal(response.headers.get('X-Powered-By'), 'ImgHub');
             assert.equal(context.env.SERVER_RUNTIME, runtime);
             const body = await response.json();
             assert.equal(body.serverRuntime, runtime);
@@ -30,7 +30,7 @@ describe('deployment runtime', () => {
 describe('project response headers', () => {
     function assertProjectHeaders(response) {
         assert.equal(response.headers.get('X-Project'), 'CloudFlare-ImgBed');
-        assert.equal(response.headers.get('X-Powered-By'), 'SanyueQi');
+        assert.equal(response.headers.get('X-Powered-By'), 'ImgHub');
     }
 
     it('preserves streaming bodies, range/cache/CORS headers and multiple cookies', async () => {
@@ -99,6 +99,6 @@ describe('project response headers', () => {
 
     it('publishes the same headers for Pages/Workers static assets', async () => {
         const rules = await readFile(new URL('../frontend-dist/_headers', import.meta.url), 'utf8');
-        assert.deepEqual(rules.trim().split(/\r?\n/), ['/*', '  X-Project: CloudFlare-ImgBed', '  X-Powered-By: SanyueQi']);
+        assert.deepEqual(rules.trim().split(/\r?\n/), ['/*', '  X-Project: CloudFlare-ImgBed', '  X-Powered-By: ImgHub']);
     });
 });

@@ -61,7 +61,7 @@ try {
         const body = await response.text();
         assert.equal(response.status, status, `${init.method || 'GET'} ${path}: ${body}`);
         assert.equal(response.headers.get('X-Project'), 'CloudFlare-ImgBed', path);
-        assert.equal(response.headers.get('X-Powered-By'), 'SanyueQi', path);
+        assert.equal(response.headers.get('X-Powered-By'), 'ImgHub', path);
         if (init.method === 'HEAD') assert.equal(body, '');
         if (path === '/style.css' && !init.method) assert.equal(body, 'body { color: red; }');
         if (path === '/api/userConfig') assert.equal(JSON.parse(body).serverRuntime, 'node');

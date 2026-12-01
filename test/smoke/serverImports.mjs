@@ -8,6 +8,8 @@ const routes = [
     ['../../functions/upload/chunkMerge.js', 'handleChunkMerge'],
     ['../../functions/upload/huggingface/getUploadUrl.js', 'onRequestPost'],
     ['../../functions/upload/huggingface/commitUpload.js', 'onRequestPost'],
+    ['../../functions/upload/huggingface/commitBatch.js', 'onRequestPost'],
+    ['../../functions/upload/huggingface/stageUpload.js', 'onRequestPost'],
     ['../../functions/file/[[path]].js', 'onRequest'],
     ['../../functions/dav/[[path]].js', 'onRequest'],
     ['../../functions/api/manage/ai/tags.js', 'onRequest'],

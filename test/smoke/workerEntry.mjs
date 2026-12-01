@@ -39,7 +39,7 @@ async function call(path, method = 'GET', headers = {}) {
     });
     await Promise.all(tasks);
     assert.equal(response.headers.get('X-Project'), 'CloudFlare-ImgBed');
-    assert.equal(response.headers.get('X-Powered-By'), 'SanyueQi');
+    assert.equal(response.headers.get('X-Powered-By'), 'ImgHub');
     return response;
 }
 

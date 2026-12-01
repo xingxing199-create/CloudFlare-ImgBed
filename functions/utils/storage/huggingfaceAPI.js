@@ -238,6 +238,29 @@ export class HuggingFaceAPI {
     /**
      * 步骤4: 提交 LFS 文件引用
      */
+    async commitFiles(files, commitMessage, parentCommit) {
+        const operations = files.map(file => file.contentBase64 === undefined ? {
+            key: 'lfsFile', value: { path: file.filePath, algo: 'sha256', size: file.fileSize, oid: file.sha256 }
+        } : {
+            key: 'file', value: { path: file.filePath, content: file.contentBase64, encoding: 'base64' }
+        });
+        const response = await fetch(`${this.baseURL}/api/datasets/${this.repo}/commit/main`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/x-ndjson' },
+            body: [JSON.stringify({ key: 'header', value: { summary: commitMessage, parentCommit } }),
+                ...operations.map(operation => JSON.stringify(operation))].join('\n')
+        });
+        if (!response.ok) {
+            const detail = await response.text();
+            const failure = new Error(`HuggingFace commit failed: HTTP ${response.status}`);
+            failure.status = response.status;
+            const retry = detail.match(/"retryAfter"\s*:\s*(\d+)/);
+            failure.retryAfterSeconds = Number(retry?.[1] || response.headers.get('Retry-After')) || 3600;
+            throw failure;
+        }
+        return response.json();
+    }
+
     async commitLfsFile(filePath, oid, fileSize, commitMessage) {
         const url = `${this.baseURL}/api/datasets/${this.repo}/commit/main`;
         
