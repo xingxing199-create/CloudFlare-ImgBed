@@ -103,12 +103,51 @@ test('auth, path, size, duplicate and format checks prevent remote commits', asy
     assert.equal((await (await fixture({ unauthorized: true })).call()).status, 401);
     assert.equal((await (await fixture({ blockFormat: true })).call()).status, 400);
     const setup = await fixture();
-    for (const files of [[], Array.from({ length: 6 }, (_, index) => descriptor(`${index}.png`)),
+    for (const files of [[], Array.from({ length: 51 }, (_, index) => descriptor(`${index}.png`)),
         [descriptor('one.png'), descriptor('one.png')], [{ ...descriptor('one.png'), fullId: '../one.png' }],
         [{ ...descriptor('one.png'), fileSize: -1 }], [{ ...descriptor('one.png'), filePath: 'config.json' }]]) {
         assert.equal((await setup.call({ ...setup.body, files })).status, 400);
     }
     assert.equal((await setup.call({ ...setup.body, channelName: 'missing' })).status, 400);
+    assert.equal(setup.stats.commits, 0);
+});
+
+test('50 files use one commit and bounded registration pages, including lost responses', async () => {
+    const setup = await fixture({ loseResponse: true, failIndex: true });
+    const body = { ...setup.body, files: Array.from({ length: 50 }, (_, index) => descriptor(`batch-${index}.png`)) };
+    let operations = 0;
+    for (const name of ['get', 'getWithMetadata', 'put']) {
+        const original = setup.db[name].bind(setup.db);
+        setup.db[name] = async (...args) => { operations++; return original(...args); };
+    }
+    let completed;
+    let failed = 0;
+    for (let attempt = 0; attempt < 40; attempt++) {
+        operations = 0;
+        const response = await setup.call(body);
+        assert.ok(operations < 35, `too many database operations: ${operations}`);
+        if (response.status === 502) { failed++; continue; }
+        const result = await response.json();
+        assert.equal(result.requestId, body.requestId);
+        if (!result.pending) { completed = result; break; }
+        assert.equal(response.status, 202);
+        assert.equal(result.files, undefined);
+    }
+    assert.equal(failed, 2);
+    assert.equal(completed.files.length, 50);
+    assert.equal(setup.stats.commits, 1);
+    for (const file of body.files) assert.equal((await setup.db.getWithMetadata(file.fullId)).metadata.HfFilePath, file.filePath);
+    assert.equal((await setup.call(body)).status, 200);
+    assert.equal(setup.stats.commits, 1);
+    assert.equal((await setup.call({ ...body, files: body.files.slice(1) })).status, 409);
+});
+
+test('a conflict in the last preflight page prevents the entire large commit', async () => {
+    const setup = await fixture();
+    const body = { ...setup.body, files: Array.from({ length: 50 }, (_, index) => descriptor(`batch-${index}.png`)) };
+    await setup.db.put(body.files[49].fullId, '', { metadata: { TimeStamp: 1, HfBatchId: 'another-batch' } });
+    for (let page = 0; page < 9; page++) assert.equal((await setup.call(body)).status, 202);
+    assert.equal((await setup.call(body)).status, 409);
     assert.equal(setup.stats.commits, 0);
 });
 

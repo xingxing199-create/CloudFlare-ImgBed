@@ -8,7 +8,8 @@ import { batchAddFilesToIndex } from '../../utils/indexManager.js';
 import { purgeRandomFileListCache, purgePublicFileListCache } from '../../utils/purgeCache.js';
 import { createResponse, sanitizeUploadFolder, checkUploadFormat, getUploadIp, isBlockedUploadIp, moderateContent } from '../uploadTools.js';
 
-const MAX_FILES = 5;
+const MAX_FILES = 50;
+const REGISTER_PAGE_SIZE = 5;
 const MAX_BODY = 3 * 1024 * 1024;
 const encoder = new TextEncoder();
 
@@ -30,7 +31,7 @@ function validPath(path) {
 }
 
 async function validateFiles(files, config) {
-    if (!Array.isArray(files) || !files.length || files.length > MAX_FILES) throw new Error('Expected 1–5 files');
+    if (!Array.isArray(files) || !files.length || files.length > MAX_FILES) throw new Error('Expected 1–50 files');
     const identifiers = new Set();
     const paths = new Set();
     let regularBytes = 0;
@@ -104,7 +105,8 @@ async function filesCommitted(channel, files) {
 
 export async function onRequestGet(context) {
     if (!await userAuthCheck(context.env, new URL(context.request.url), context.request, 'upload')) return UnauthorizedResponse('Unauthorized');
-    return reply({ success: true, protocol: 'huggingface-batch-v1', maxFiles: MAX_FILES, stageMaxBytes: 32 * 1024 * 1024 });
+    return reply({ success: true, protocol: 'huggingface-batch-v2', maxFiles: MAX_FILES,
+        registerPageSize: REGISTER_PAGE_SIZE, stageMaxBytes: 32 * 1024 * 1024 });
 }
 
 export async function onRequestPost(context) {
@@ -142,8 +144,26 @@ export async function onRequestPost(context) {
         if (resultSaved) return reply(JSON.parse(resultSaved));
         const commitSaved = state && await db.get(key + '@commit');
         if (commitSaved) state = { ...state, ...JSON.parse(commitSaved) };
+        const paged = files.length > REGISTER_PAGE_SIZE;
+        const pendingReply = phase => reply({ success: true, pending: true, requestId: body.requestId,
+            phase, retryAfterSeconds: 1, commitId: state?.commitId }, 202);
+        let checkFiles = files;
+        let checkKey;
+        if (paged) {
+            checkFiles = [];
+            if (!state?.committed) {
+                for (let offset = 0; offset < files.length; offset += REGISTER_PAGE_SIZE) {
+                    const marker = key + '@checked@' + offset;
+                    if (!await db.get(marker)) {
+                        checkFiles = files.slice(offset, offset + REGISTER_PAGE_SIZE);
+                        checkKey = marker;
+                        break;
+                    }
+                }
+            }
+        }
         const registered = new Map();
-        for (const file of files) {
+        for (const file of checkFiles) {
             const existing = await db.getWithMetadata(file.fullId);
             if (existing?.metadata?.TimeStamp && (existing.metadata.HfBatchId !== body.requestId ||
                 existing.metadata.ChannelName !== channel.name || existing.metadata.HfFilePath !== file.filePath)) {
@@ -156,6 +176,10 @@ export async function onRequestPost(context) {
             if (!/^[a-f0-9]{40}$/.test(head.sha)) throw new Error('Missing repository revision');
             state = { fingerprint, parentCommit: head.sha, timestamp: Date.now(), expiresAt: expiry.expiresAt };
             await db.put(key, JSON.stringify(state));
+        }
+        if (checkKey) {
+            await db.put(checkKey, 'true');
+            return pendingReply('checking');
         }
         if (!state.committed) {
             if (!await filesCommitted(channel, files)) {
@@ -175,9 +199,31 @@ export async function onRequestPost(context) {
             }
             state.committed = true;
             await db.put(key + '@commit', JSON.stringify({ committed: true, commitId: state.commitId }));
+            if (paged) return pendingReply('registering');
+        }
+        let registerFiles = files;
+        let registerKey;
+        if (paged) {
+            registerFiles = [];
+            for (let offset = 0; offset < files.length; offset += REGISTER_PAGE_SIZE) {
+                const marker = key + '@registered@' + offset;
+                if (!await db.get(marker)) {
+                    registerFiles = files.slice(offset, offset + REGISTER_PAGE_SIZE);
+                    registerKey = marker;
+                    break;
+                }
+            }
+            for (const file of registerFiles) {
+                const existing = await db.getWithMetadata(file.fullId);
+                if (existing?.metadata?.TimeStamp && (existing.metadata.HfBatchId !== body.requestId ||
+                    existing.metadata.ChannelName !== channel.name || existing.metadata.HfFilePath !== file.filePath)) {
+                    return reply({ error: 'A file ID already exists; choose another upload folder or name' }, 409);
+                }
+                if (existing?.metadata?.HfBatchId === body.requestId) registered.set(file.fullId, existing.metadata);
+            }
         }
         const indexed = [];
-        for (const file of files) {
+        for (const file of registerFiles) {
             if (registered.has(file.fullId)) {
                 indexed.push({ fileId: file.fullId, metadata: registered.get(file.fullId) });
                 continue;
@@ -198,11 +244,17 @@ export async function onRequestPost(context) {
             await db.put(file.fullId, '', { metadata });
             indexed.push({ fileId: file.fullId, metadata });
         }
-        const indexResult = await batchAddFilesToIndex(context, indexed);
-        if (!indexResult.success) throw new Error('Index update failed');
-        const directories = [...new Set(['', ...files.map(file => file.fullId.slice(0, Math.max(0, file.fullId.lastIndexOf('/'))))])];
-        await purgeRandomFileListCache(url.origin, ...directories);
-        await purgePublicFileListCache(url.origin, ...directories);
+        if (indexed.length) {
+            const indexResult = await batchAddFilesToIndex(context, indexed);
+            if (!indexResult.success) throw new Error('Index update failed');
+            const directories = [...new Set(['', ...registerFiles.map(file => file.fullId.slice(0, Math.max(0, file.fullId.lastIndexOf('/'))))])];
+            await purgeRandomFileListCache(url.origin, ...directories);
+            await purgePublicFileListCache(url.origin, ...directories);
+        }
+        if (registerKey) {
+            await db.put(registerKey, 'true');
+            return pendingReply('registering');
+        }
         state.result = { success: true, requestId: body.requestId, commitId: state.commitId, expiresAt: state.expiresAt || undefined,
             files: files.map(file => ({ fullId: file.fullId, src: '/file/' + file.fullId.split('/').map(segment => encodeURIComponent(segment)).join('/') })) };
         await db.put(key + '@result', JSON.stringify(state.result));
